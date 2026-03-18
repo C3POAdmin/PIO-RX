@@ -1,0 +1,40 @@
+.program edge_delta_uart
+
+; One event pushed per edge.
+; Pushed value = current X counter value.
+; CPU computes:
+;   delta_us = 0xFFFFFFFF - pushed_x
+;
+; Assumes:
+; - jmp pin points at the RX input pin
+; - SM clock is set to 2 MHz
+; - therefore each full decrement loop = 1 us
+
+.wrap_target
+
+entry:
+    mov x, ~null          ; x = 0xFFFFFFFF
+    jmp pin, state_high   ; choose current level
+    jmp state_low
+
+state_high:
+high_loop:
+    jmp pin, high_still   ; if still high, keep counting
+    mov isr, x            ; edge high->low happened
+    push block
+    mov x, ~null
+    jmp state_low
+high_still:
+    jmp x-- high_loop     ; 1 decrement per 1 us total
+
+state_low:
+low_loop:
+    jmp pin, low_edge     ; if went high, edge low->high
+    jmp x-- low_loop      ; 1 decrement per 1 us total
+low_edge:
+    mov isr, x
+    push block
+    mov x, ~null
+    jmp state_high
+
+.wrap
